@@ -18,8 +18,11 @@ export type LocationFailure = 'denied' | 'unavailable' | 'timeout' | 'ip_failed'
 export type LocationChoice = 'office' | 'ip'
 
 export class LocationError extends Error {
-  constructor(readonly reason: LocationFailure) {
+  readonly reason: LocationFailure
+
+  constructor(reason: LocationFailure) {
     super(reason)
+    this.reason = reason
   }
 }
 
