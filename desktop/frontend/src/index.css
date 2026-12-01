@@ -542,12 +542,13 @@ input[readonly] {
   align-items: center;
   gap: 0.75rem;
   overflow: hidden;
-  padding: 0.75rem 0.25rem 0.25rem;
+  padding: 0.75rem 0.5rem 0.5rem;
 }
 
 .clockin[data-phase="registered"] { --ring: var(--ok); }
 .clockin[data-phase="failed"] { --ring: var(--danger); }
 .clockin[data-phase="uncertain"],
+.clockin[data-phase="needs_location"],
 .clockin[data-phase="too_close"] { --ring: var(--warning); }
 
 .clockin-readout {
@@ -575,6 +576,7 @@ input[readonly] {
 .clockin[data-phase="failed"] .clockin-readout,
 .clockin[data-phase="failed"] .clockin-icon { color: var(--danger); }
 .clockin[data-phase="uncertain"] .clockin-readout,
+.clockin[data-phase="needs_location"] .clockin-readout,
 .clockin[data-phase="too_close"] .clockin-readout { color: var(--warning); }
 .clockin-readout > .clockin-icon { animation: clockin-pop 400ms var(--ease); }
 
@@ -689,11 +691,48 @@ input[readonly] {
 .clockin-action:focus-visible,
 .clockin-btn:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
   box-shadow: none;
 }
 
 .clockin-status { width: 100%; }
+
+/* Where-are-you choices after a failed geolocation: full-width rows, one tap each. */
+.clockin-choices {
+  display: grid;
+  width: 100%;
+  gap: 0.5rem;
+}
+.clockin-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+}
+.clockin-choice:hover { border-color: var(--accent); background: var(--accent-soft); }
+.clockin-choice:active { background: var(--accent-soft); }
+.clockin-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.clockin-choice-icon { width: 1.25rem; height: 1.25rem; flex: none; color: var(--accent-strong); }
+.clockin-choice-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 0.1rem; }
+.clockin-choice-text small { color: var(--muted); font-size: 0.75rem; overflow-wrap: anywhere; }
+.clockin-choice-tag {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
 
 .clockin-status .banner {
   animation: clockin-status-in 180ms cubic-bezier(0.16, 1, 0.3, 1);

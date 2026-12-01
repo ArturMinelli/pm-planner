@@ -5,12 +5,13 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as backend from '../../services/backend'
-import { detectLocation } from '../../util/location'
+import { detectLocation, LocationError } from '../../util/location'
 import type { ClockInResult } from '../../types'
 import ClockInButton from './ClockInButton'
 
 vi.mock('../../services/backend', () => ({
   clockIn: vi.fn(),
+  ipLocate: vi.fn(),
 }))
 
 vi.mock('../../util/location', async (importOriginal) => {
@@ -43,6 +44,14 @@ describe('ClockInButton', () => {
   function buttonLabelled(label: string): HTMLButtonElement {
     const found = [...container.querySelectorAll('button')].find(
       (b) => b.textContent === label,
+    )
+    if (!found) throw new Error(`button "${label}" missing`)
+    return found
+  }
+
+  function buttonLabelledStartingWith(label: string): HTMLButtonElement {
+    const found = [...container.querySelectorAll('button')].find((b) =>
+      b.textContent?.startsWith(label),
     )
     if (!found) throw new Error(`button "${label}" missing`)
     return found
@@ -157,5 +166,20 @@ describe('ClockInButton', () => {
     expect(container.querySelector('.clockin-spinner')).toBeNull()
     expect(container.textContent).not.toContain('Tentar novamente')
     expect(onRegistered).not.toHaveBeenCalled()
+  })
+
+  it('offers where-are-you choices when geolocation fails, and punches from the pick', async () => {
+    mockedDetect.mockRejectedValue(new LocationError('denied'))
+    mockedBackend.clockIn.mockResolvedValue({
+      status: 'registered', registered: true, locationSource: 'default', punch: { time: '09:00' } as never,
+    })
+
+    await click(button())
+    expect(mockedBackend.clockIn).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('Não conseguimos obter sua localização')
+
+    await click(buttonLabelledStartingWith('Estou no escritório'))
+    expect(mockedBackend.clockIn).toHaveBeenCalledTimes(1)
+    expect(status().textContent).toContain('Ponto registrado às 09:00')
   })
 })

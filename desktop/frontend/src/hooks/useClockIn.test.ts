@@ -5,12 +5,13 @@ import { act, createElement, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as backend from '../services/backend'
-import { detectLocation } from '../util/location'
+import { detectLocation, LocationError, OFFICE_LOCATION } from '../util/location'
 import type { ClockInResult } from '../types'
 import { useClockIn } from './useClockIn'
 
 vi.mock('../services/backend', () => ({
   clockIn: vi.fn(),
+  ipLocate: vi.fn(),
 }))
 
 vi.mock('../util/location', async (importOriginal) => {
@@ -160,5 +161,62 @@ describe('useClockIn', () => {
 
     expect(mockedBackend.clockIn).toHaveBeenCalledTimes(2)
     expect(current().phase).toBe('registered')
+  })
+
+  it('asks the user instead of punching when location detection fails', async () => {
+    mockedDetect.mockRejectedValue(new LocationError('denied'))
+
+    let outcome: ClockInResult | undefined
+    await act(async () => {
+      outcome = await current().run()
+    })
+
+    expect(outcome).toBeUndefined()
+    expect(mockedBackend.clockIn).not.toHaveBeenCalled()
+    expect(current().phase).toBe('needs_location')
+    expect(current().problem).toBe('denied')
+  })
+
+  it('punches at the office when the user picks it after a failure', async () => {
+    mockedDetect.mockRejectedValue(new LocationError('unavailable'))
+    mockedBackend.clockIn.mockResolvedValue({ status: 'registered', registered: true })
+
+    await act(async () => {
+      await current().run()
+    })
+    await act(async () => {
+      await current().run(false, 'office')
+    })
+
+    expect(mockedBackend.clockIn).toHaveBeenCalledWith({ location: OFFICE_LOCATION, confirmNear: false })
+    expect(current().phase).toBe('registered')
+  })
+
+  it('punches with the IP estimate when picked, tagged as ip', async () => {
+    mockedBackend.ipLocate.mockResolvedValue({
+      latitude: -27.59, longitude: -48.55, accuracy: 5000, address: 'Florianópolis, Santa Catarina, Brazil',
+    })
+    mockedBackend.clockIn.mockResolvedValue({ status: 'registered', registered: true })
+
+    await act(async () => {
+      await current().run(false, 'ip')
+    })
+
+    expect(mockedBackend.clockIn).toHaveBeenCalledWith({
+      location: expect.objectContaining({ source: 'ip', latitude: -27.59 }),
+      confirmNear: false,
+    })
+  })
+
+  it('returns to needs_location when the IP lookup fails', async () => {
+    mockedBackend.ipLocate.mockRejectedValue(new Error('502'))
+
+    await act(async () => {
+      await current().run(false, 'ip')
+    })
+
+    expect(mockedBackend.clockIn).not.toHaveBeenCalled()
+    expect(current().phase).toBe('needs_location')
+    expect(current().problem).toBe('ip_failed')
   })
 })

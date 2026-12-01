@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	"pm-cli/pkg/api"
 	"pm-cli/pkg/app"
 	"pm-cli/pkg/config"
 	"pm-cli/pkg/punchlog"
@@ -74,6 +75,11 @@ func (a *App) GetPunchLog(date string) (punchlog.State, error) {
 // SyncPunches runs a debounced on-demand sync and returns today's registry.
 func (a *App) SyncPunches() (punchlog.State, error) {
 	return server.SyncPunches(a.context())
+}
+
+// IPLocate returns an approximate city-level location from the public IP.
+func (a *App) IPLocate() (api.IPLocation, error) {
+	return api.IPLocate(a.context())
 }
 
 func (a *App) context() context.Context {

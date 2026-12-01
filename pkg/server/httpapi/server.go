@@ -71,6 +71,7 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("GET /api/testmode", s.handleTestMode)
 	mux.HandleFunc("POST /api/clockin", s.handleClockIn)
 	mux.HandleFunc("GET /api/punches", s.handlePunches)
+	mux.HandleFunc("GET /api/geo/ip", s.handleGeoIP)
 	mux.HandleFunc("POST /api/punches/sync", s.handlePunchSync)
 	mux.HandleFunc("POST /api/planner/recalculate", s.handleRecalculate)
 	mux.HandleFunc("GET /api/planner/{date}", s.handlePlannerDate)
@@ -181,6 +182,15 @@ func (s *Server) handlePunchSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, state)
+}
+
+func (s *Server) handleGeoIP(w http.ResponseWriter, r *http.Request) {
+	loc, err := api.IPLocate(r.Context())
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, loc)
 }
 
 func (s *Server) handleRecalculate(w http.ResponseWriter, r *http.Request) {

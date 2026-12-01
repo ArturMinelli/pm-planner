@@ -20,6 +20,9 @@ import {
 import { normalizeReminderSettings } from '../util/reminderSettings'
 import { appLocale } from '../i18n'
 import * as httpClient from './httpClient'
+import type { IPLocation } from './httpClient'
+
+export type { IPLocation }
 
 interface GoPmApp {
   GetConfig(): Promise<PmConfig>
@@ -36,6 +39,7 @@ interface GoPmApp {
   ClockIn(req: ClockInRequest): Promise<ClockInResult>
   GetPunchLog(date: string): Promise<PunchLogState>
   SyncPunches(): Promise<PunchLogState>
+  IPLocate(): Promise<IPLocation>
 }
 
 function goApp(): GoPmApp | undefined {
@@ -196,6 +200,11 @@ export async function getPunchLog(date: string): Promise<PunchLogState> {
 export async function syncPunches(): Promise<PunchLogState> {
   if (!hasWailsRuntime()) return httpClient.syncPunches()
   return requireRuntime().SyncPunches()
+}
+
+export async function ipLocate(): Promise<IPLocation> {
+  if (!hasWailsRuntime()) return httpClient.ipLocate()
+  return requireRuntime().IPLocate()
 }
 
 /** The desktop build never runs in test mode; only the dev server can. */

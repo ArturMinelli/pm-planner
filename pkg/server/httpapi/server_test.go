@@ -203,3 +203,11 @@ func TestPunchesEndpoints(t *testing.T) {
 		t.Fatalf("bad date status = %d", rec.Code)
 	}
 }
+
+func TestGeoIPRouteRegistered(t *testing.T) {
+	// Network-dependent upstream: only assert the route exists (not 404/405).
+	rec := doReq(httpapi.New("3847").Handler(), http.MethodPost, "/api/geo/ip")
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST status = %d, want 405", rec.Code)
+	}
+}

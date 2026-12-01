@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_LOCATION, detectLocation } from './location'
+import { detectLocation, LocationError } from './location'
 
 type Geo = Pick<Geolocation, 'getCurrentPosition'>
 
@@ -33,27 +33,37 @@ describe('detectLocation', () => {
     })
   })
 
-  it('falls back to the default when denied', async () => {
+  it('rejects with denied when permission is refused', async () => {
     stubGeolocation({
       getCurrentPosition: (_success, error) =>
         error?.({ code: 1, message: 'denied' } as GeolocationPositionError),
     })
 
-    await expect(detectLocation()).resolves.toEqual(DEFAULT_LOCATION)
+    await expect(detectLocation()).rejects.toEqual(new LocationError('denied'))
   })
 
-  it('falls back to the default on timeout', async () => {
+  it('rejects with unavailable on a position error', async () => {
+    stubGeolocation({
+      getCurrentPosition: (_success, error) =>
+        error?.({ code: 2, message: 'unavailable' } as GeolocationPositionError),
+    })
+
+    await expect(detectLocation()).rejects.toEqual(new LocationError('unavailable'))
+  })
+
+  it('rejects with timeout when the webview never answers', async () => {
     stubGeolocation({ getCurrentPosition: () => {} })
 
     const promise = detectLocation(3000)
+    const assertion = expect(promise).rejects.toEqual(new LocationError('timeout'))
     await vi.advanceTimersByTimeAsync(3000)
 
-    await expect(promise).resolves.toEqual(DEFAULT_LOCATION)
+    await assertion
   })
 
-  it('falls back to the default when geolocation is unsupported', async () => {
+  it('rejects with unavailable when geolocation is unsupported', async () => {
     stubGeolocation(undefined)
 
-    await expect(detectLocation()).resolves.toEqual(DEFAULT_LOCATION)
+    await expect(detectLocation()).rejects.toEqual(new LocationError('unavailable'))
   })
 })

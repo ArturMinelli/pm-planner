@@ -159,7 +159,7 @@ export interface ClockInRequest {
     longitude: number
     accuracy: number
     address?: string
-    source: 'detected' | 'default'
+    source: 'detected' | 'default' | 'ip'
   }
   confirmNear: boolean
 }

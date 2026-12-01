@@ -186,6 +186,17 @@ export async function syncPunches(): Promise<PunchLogState> {
   return request<PunchLogState>('/punches/sync', { method: 'POST' })
 }
 
+export interface IPLocation {
+  latitude: number
+  longitude: number
+  accuracy: number
+  address: string
+}
+
+export async function ipLocate(): Promise<IPLocation> {
+  return request<IPLocation>('/geo/ip')
+}
+
 export async function getTestMode(): Promise<boolean> {
   const body = await request<{ testMode: boolean }>('/testmode')
   return body.testMode === true

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ClockInResult } from '../../types'
 import { useClockIn } from '../../hooks/useClockIn'
 import { Button, Card } from '../../components/ui'
+import { lastChoice, OFFICE_LOCATION, type LocationChoice } from '../../util/location'
 
 type ClockInButtonProps = {
   onRegistered: () => void
@@ -14,6 +15,12 @@ function failureKey(code: ClockInResult['code'] | undefined): string {
   if (code === 'session_expired') return 'clockIn.sessionExpired'
   if (code === 'offline') return 'clockIn.offline'
   return 'clockIn.notRegistered'
+}
+
+function placeKey(source: string | undefined): string {
+  if (source === 'detected') return 'clockIn.locationDetected'
+  if (source === 'ip') return 'clockIn.locationApprox'
+  return 'clockIn.locationDefault'
 }
 
 function useNow() {
@@ -53,6 +60,31 @@ function PinIcon() {
   )
 }
 
+function PinOffIcon() {
+  return (
+    <svg {...svgProps} className="clockin-icon">
+      <path d="M12 21s-6-5.6-6-10a6 6 0 0 1 12 0c0 4.4-6 10-6 10z" />
+      <path d="M3 3l18 18" />
+    </svg>
+  )
+}
+
+function WifiIcon() {
+  return (
+    <svg {...svgProps} className="clockin-choice-icon">
+      <path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0M12 19.5v.01" />
+    </svg>
+  )
+}
+
+function OfficeIcon() {
+  return (
+    <svg {...svgProps} className="clockin-choice-icon">
+      <path d="M4 21V4h10v17M14 9h6v12M2 21h20M8 8h2M8 12h2M8 16h2" />
+    </svg>
+  )
+}
+
 function AlertIcon() {
   return (
     <svg {...svgProps} className="clockin-icon">
@@ -73,15 +105,17 @@ function CheckMark() {
 
 export default function ClockInButton({ onRegistered, onPunched }: ClockInButtonProps) {
   const { t } = useTranslation()
-  const { phase, result, run, reset } = useClockIn()
+  const { phase, result, location, problem, run, reset } = useClockIn()
   const now = useNow()
   const clock = now.toLocaleTimeString('pt-BR', { hour12: false })
   const busy = phase === 'locating' || phase === 'sending'
   const tooClose = phase === 'failed' && result?.code === 'too_close'
   const failed = phase === 'failed' && !tooClose
+  const needsLocation = phase === 'needs_location'
 
-  async function submit(confirmNear: boolean) {
-    const outcome = await run(confirmNear)
+  async function submit(confirmNear: boolean, chosen?: LocationChoice) {
+    // Confirming a too-close punch reuses the place already resolved, not a fresh lookup.
+    const outcome = await run(confirmNear, chosen ?? (confirmNear ? location ?? undefined : undefined))
     if (outcome?.status === 'registered') onRegistered()
     if (outcome?.status === 'registered' || outcome?.status === 'uncertain') onPunched?.()
   }
@@ -96,14 +130,16 @@ export default function ClockInButton({ onRegistered, onPunched }: ClockInButton
   }
   if (phase === 'registered') {
     tone = 'success'
-    const place = result?.locationSource === 'detected'
-      ? t('clockIn.locationDetected')
-      : t('clockIn.locationDefault')
+    const place = t(placeKey(result?.locationSource))
     message = `${t('clockIn.registered', { time: result?.punch?.time ?? '' })} · ${place}`
   }
   if (tooClose) {
     tone = 'warning'
     message = t('clockIn.tooClose')
+  }
+  if (needsLocation) {
+    tone = 'warning'
+    message = t('clockIn.locationNeeded')
   }
   if (failed) {
     tone = 'error'
@@ -112,7 +148,13 @@ export default function ClockInButton({ onRegistered, onPunched }: ClockInButton
 
   const step = phase === 'locating' ? 0 : phase === 'sending' ? 1 : phase === 'registered' ? 2 : -1
   const steps = [t('clockIn.stepLocation'), t('clockIn.stepSending'), t('clockIn.stepDone')]
-  const warn = phase === 'uncertain' || tooClose || failed
+  const choicesRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // Small windows push the choices below the fold; bring them into view.
+    if (needsLocation) choicesRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [needsLocation])
+  const warn = phase === 'uncertain' || tooClose || failed || needsLocation
+  const suggested = lastChoice()
 
   return (
     <Card title={t('clockIn.title')}>
@@ -124,14 +166,12 @@ export default function ClockInButton({ onRegistered, onPunched }: ClockInButton
               <span className="clockin-time clockin-time-done">{result?.punch?.time ?? clock}</span>
               <span className="clockin-chip">
                 <PinIcon />
-                {result?.locationSource === 'detected'
-                  ? t('clockIn.locationDetected')
-                  : t('clockIn.locationDefault')}
+                {t(placeKey(result?.locationSource))}
               </span>
             </>
           ) : (
             <>
-              {warn ? <AlertIcon /> : null}
+              {needsLocation ? <PinOffIcon /> : warn ? <AlertIcon /> : null}
               <span className="clockin-time">{clock}</span>
             </>
           )}
@@ -166,12 +206,41 @@ export default function ClockInButton({ onRegistered, onPunched }: ClockInButton
             >
               {busy ? <span className="clockin-spinner" aria-hidden="true" /> : null}
               {message}
+              {needsLocation && problem ? (
+                <small className="clockin-detail">{t(`clockIn.problem.${problem}`)}</small>
+              ) : null}
               {phase === 'failed' && result?.detail ? (
                 <small className="clockin-detail">{result.detail}</small>
               ) : null}
             </div>
           </div>
+          {needsLocation ? (
+            <div ref={choicesRef} className="clockin-choices" role="group" aria-label={t('clockIn.choose')}>
+              {(['office', 'ip'] as const).map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  className="clockin-choice"
+                  onClick={() => void submit(false, choice)}
+                >
+                  {choice === 'office' ? <OfficeIcon /> : <WifiIcon />}
+                  <span className="clockin-choice-text">
+                    <strong>{t(`clockIn.choice.${choice}`)}</strong>
+                    <small>{choice === 'office' ? OFFICE_LOCATION.address : t('clockIn.choice.ipHint')}</small>
+                  </span>
+                  {suggested === choice ? (
+                    <span className="clockin-choice-tag">{t('clockIn.lastUsed')}</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <div className="btn-row clockin-actions">
+          {needsLocation ? (
+            <Button className="clockin-btn" variant="secondary" onClick={() => void submit(false)}>
+              {t('clockIn.retryLocation')}
+            </Button>
+          ) : null}
           {tooClose ? (
             <>
               <Button className="clockin-btn" onClick={() => void submit(true)}>

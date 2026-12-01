@@ -223,6 +223,22 @@
     "cancel": "Cancelar",
     "locationDetected": "Localização detectada",
     "locationDefault": "Localização padrão (escritório)",
+    "locationApprox": "Localização aproximada",
+    "locationNeeded": "Não conseguimos obter sua localização. De onde você está registrando?",
+    "choose": "Escolher o local do ponto",
+    "retryLocation": "Tentar detectar de novo",
+    "lastUsed": "Última escolha",
+    "problem": {
+      "denied": "O acesso à localização foi negado para este aplicativo.",
+      "unavailable": "Este sistema não informa a localização ao aplicativo.",
+      "timeout": "A localização demorou demais para responder.",
+      "ip_failed": "Não foi possível estimar pela conexão. Escolha o escritório ou tente de novo."
+    },
+    "choice": {
+      "office": "Estou no escritório",
+      "ip": "Usar localização aproximada",
+      "ipHint": "Estimada pela sua conexão, só no nível da cidade"
+    },
     "testMode": "MODO DE TESTE — nenhum ponto real será registrado",
     "offline": "Sem conexão. O ponto NÃO foi registrado."
   },
